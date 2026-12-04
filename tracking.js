@@ -5,7 +5,6 @@ const joints = {
   ankleLeft: [240, 713], ankleRight: [345, 713],
   sleeveLeft: [226, 331], sleeveRight: [357, 331],
 };
-const jointNames = Object.keys(joints);
 const shirtBase = ['shoulderLeft', 'shoulderRight', 'waistLeft', 'waistRight'];
 const legs = [['waistLeft', 'kneeLeft', 'ankleLeft'], ['waistRight', 'kneeRight', 'ankleRight']];
 
@@ -16,59 +15,9 @@ export const origins = {
   shoeRight: [325, 710],
 };
 
-function classicScript(path) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = path;
-    script.onload = resolve;
-    script.onerror = () => {
-      script.remove();
-      reject(new Error('No se pudo cargar el seguimiento.'));
-    };
-    document.head.append(script);
-  });
-}
-
-let detectorReady;
-export function loadDetector() {
-  detectorReady ??= (async () => {
-    if (!window.CV) await classicScript('assets/vendor/cv.js');
-    if (!window.AR) await classicScript('assets/vendor/aruco.js');
-    if (!window.AR.DICTIONARIES.APRILTAG_16h5) await classicScript('assets/vendor/dictionaries/apriltag_16h5.js');
-    return new window.AR.Detector({ dictionaryName: 'APRILTAG_16h5' });
-  })().catch((error) => {
-    detectorReady = undefined;
-    throw error;
-  });
-  return detectorReady;
-}
-
 const mix = (a, b, fraction) => a + (b - a) * fraction;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
-
-export function updateAnchors(detector, frame, anchors, time) {
-  for (const marker of detector.detect(frame)) {
-    const name = jointNames[marker.id];
-    if (!name || marker.hammingDistance > 1) continue;
-
-    const [a, b, c, d] = marker.corners;
-    const x = (a.x + b.x + c.x + d.x) / 4;
-    const y = (a.y + b.y + c.y + d.y) / 4;
-    const side = (distance(a, b) + distance(d, c)) / 2;
-    const angle = Math.atan2(b.y - a.y, b.x - a.x);
-    const previous = anchors.get(name);
-    const smoothing = previous && time - previous.time <= 215 && distance(previous, { x, y }) < side * 3;
-    const angleDelta = smoothing ? Math.atan2(Math.sin(angle - previous.angle), Math.cos(angle - previous.angle)) : 0;
-    anchors.set(name, smoothing ? {
-      x: mix(previous.x, x, .58), y: mix(previous.y, y, .58),
-      side: mix(previous.side, side, .58), angle: previous.angle + angleDelta * .58, time,
-    } : { x, y, angle, side, time });
-  }
-  for (const [name, point] of anchors) {
-    if (time - point.time > 215) anchors.delete(name);
-  }
-}
 
 const shirtGrid = [
   [251, [198, 225, 247, 271, 299, 326, 351, 379]],
@@ -203,7 +152,20 @@ function drawShoe(ctx, image, anchor, name, scale) {
   ctx.restore();
 }
 
-export function drawLive(ctx, anchors, images) {
+function clipShirt(ctx, outline) {
+  const first = outline[0];
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(ctx.canvas.width, 0);
+  ctx.lineTo(ctx.canvas.width, first.y);
+  for (const row of outline) ctx.lineTo(row.right, row.y);
+  for (let i = outline.length - 1; i >= 0; i--) ctx.lineTo(outline[i].left, outline[i].y);
+  ctx.lineTo(0, first.y);
+  ctx.closePath();
+  ctx.clip();
+}
+
+export function drawLive(ctx, anchors, images, shirtOutline) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const has = (names) => names.every((name) => anchors.has(name));
   const top = has(shirtBase);
@@ -211,10 +173,14 @@ export function drawLive(ctx, anchors, images) {
   const left = anchors.get('ankleLeft');
   const right = anchors.get('ankleRight');
 
-  const shoulders = top ? distance(anchors.get('shoulderLeft'), anchors.get('shoulderRight')) / (joints.shoulderRight[0] - joints.shoulderLeft[0]) : null;
-  if (left) drawShoe(ctx, images.shoes[0], left, 'ankleLeft', shoulders ?? left.side / 17);
-  if (right) drawShoe(ctx, images.shoes[1], right, 'ankleRight', shoulders ?? right.side / 17);
+  if (left) drawShoe(ctx, images.shoes[0], left, 'ankleLeft', left.scale);
+  if (right) drawShoe(ctx, images.shoes[1], right, 'ankleRight', right.scale);
   if (trousers) drawMesh(ctx, images.pants[0], origins.pants, pantsGrid, pantsProjection(anchors));
-  if (top) drawMesh(ctx, images.tops[0], origins.tops, shirtGrid, shirtProjection(anchors));
+  if (top) {
+    ctx.save();
+    clipShirt(ctx, shirtOutline);
+    drawMesh(ctx, images.tops[0], origins.tops, shirtGrid, shirtProjection(anchors));
+    ctx.restore();
+  }
   return Number(top) + Number(trousers) + Number(Boolean(left && right));
 }

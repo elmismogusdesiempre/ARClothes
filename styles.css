@@ -336,3 +336,24 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+.calibration {
+  position: absolute;
+  width: min(360px, calc(100% - 40px));
+  padding: 22px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 16px 42px #180b0a45;
+}
+.calibration h2 {
+  margin: 0;
+  font: 800 1.5rem/1.15 Manrope, Arial, sans-serif;
+  letter-spacing: -.055em;
+}
+.calibration p {
+  min-height: 3em;
+  margin: 10px 0 15px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.stage-actions { display: flex; flex-wrap: wrap; column-gap: 16px; }

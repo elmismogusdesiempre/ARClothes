@@ -25,7 +25,6 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M6 17H3V8h18v9h-3M7 14h10v7H7zM6 11h.01"/></symbol>
   </svg>
 
   <header class="masthead">
@@ -53,11 +52,19 @@
           <div class="stage-label" id="mode"><i></i><span>Modo demo</span></div>
           <div class="frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
           <p class="stage-hint" id="stage-hint" role="status" hidden></p>
+          <div class="calibration" id="calibration" hidden>
+            <h2>Prepara el encuadre</h2>
+            <p id="calibration-message" role="status">Deja la cámara fija y sal del encuadre unos segundos.</p>
+            <button class="button button-primary" id="calibrate" type="button">Calibrar fondo</button>
+          </div>
           <button class="button fullscreen" id="fullscreen" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
         </div>
         <div class="stage-footer">
           <p><svg aria-hidden="true"><use href="#i-lock"/></svg> El video se procesa en tu dispositivo</p>
-          <button class="button button-text" id="setup" type="button"><svg aria-hidden="true"><use href="#i-fit"/></svg> Guía de cámara</button>
+          <div class="stage-actions">
+            <button class="button button-text" id="recalibrate" type="button" hidden><svg aria-hidden="true"><use href="#i-reset"/></svg> Recalibrar fondo</button>
+            <button class="button button-text" id="setup" type="button"><svg aria-hidden="true"><use href="#i-fit"/></svg> Guía de cámara</button>
+          </div>
         </div>
         <p class="camera-error" id="camera-error" role="alert" hidden></p>
       </section>
@@ -91,13 +98,12 @@
       <h2 id="guide-title">Guía de cámara</h2>
       <form method="dialog"><button class="button close" aria-label="Cerrar guía" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
     </div>
-    <p>En el modo demo puedes explorar todo el vestuario sin activar la cámara. Para probártelo en vivo, prepara los marcadores.</p>
     <ol>
-      <li><strong>Imprime y recorta los marcadores.</strong> Conserva el margen blanco y pega cada ficha donde indica la hoja, con el texto hacia arriba. Usa una camiseta y un pantalón ajustados.</li>
-      <li><strong>Activa la cámara.</strong> Déjala fija. Llena el encuadre de pies a cabeza y busca buena luz. Párate de frente con los brazos un poco separados del torso.</li>
-      <li><strong>Elige una prenda.</strong> Cada pieza se ajusta cuando la cámara ve sus marcadores. Mantén visibles las fichas durante movimientos suaves.</li>
+      <li><strong>Activa la cámara.</strong> Déjala fija frente a un fondo quieto, con luz uniforme y que contraste con tu ropa.</li>
+      <li><strong>Calibra el fondo.</strong> Pulsa el botón y sal del encuadre antes de que termine la cuenta regresiva.</li>
+      <li><strong>Vuelve al encuadre.</strong> Colócate de frente, de pies a cabeza, con los brazos y los pies un poco separados. Elige las prendas cuando aparezca tu silueta.</li>
     </ol>
-    <a class="button button-primary" href="marcadores.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-print"/></svg> Abrir hoja de marcadores</a>
+    <p>Si mueves la cámara o cambia mucho la luz, vuelve a calibrar el fondo.</p>
   </dialog>
 </body>
 </html>

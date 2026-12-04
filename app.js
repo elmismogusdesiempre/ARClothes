@@ -1,4 +1,5 @@
-import { drawLive, loadDetector, origins, updateAnchors } from './tracking.js';
+import { drawLive, origins } from './tracking.js';
+import { BackgroundCapture, SilhouetteTracker } from './silhouette.js';
 
 const colors = {
   vino: ['Vino', '#702f3d'],
@@ -32,13 +33,22 @@ const cameraLabel = cameraButton.querySelector('span');
 const cameraError = byId('camera-error');
 const fullScreen = byId('fullscreen');
 const guide = byId('guide');
+const calibrationPanel = byId('calibration');
+const calibrationMessage = byId('calibration-message');
+const calibrateButton = byId('calibrate');
+const recalibrateButton = byId('recalibrate');
+const calibrationPrompt = 'Deja la cámara fija y sal del encuadre unos segundos.';
 
 const demoContext = demo.getContext('2d');
 const liveContext = overlay.getContext('2d');
 const capture = document.createElement('canvas');
 const captureContext = capture.getContext('2d', { willReadFrequently: true });
-const anchors = new Map();
-let detector;
+const maskCanvas = document.createElement('canvas');
+const maskContext = maskCanvas.getContext('2d');
+let mask;
+let tracking;
+let detection;
+let calibration;
 let stream;
 let starting = false;
 let generation = 0;
@@ -158,34 +168,108 @@ byId('reset').addEventListener('click', () => {
   updateSelection('Conjunto restablecido.');
 });
 
+function setHint(message) {
+  if (hint.textContent !== message) hint.textContent = message;
+}
+
+function showCalibration(message = calibrationPrompt) {
+  calibration = null;
+  detection = null;
+  calibrationPanel.hidden = false;
+  calibrationMessage.textContent = message;
+  calibrateButton.disabled = false;
+  recalibrateButton.hidden = true;
+  hint.hidden = true;
+  liveContext.clearRect(0, 0, overlay.width, overlay.height);
+}
+
+function beginCalibration() {
+  showCalibration();
+  calibration = { readyAt: performance.now() + 3500, nextSample: 0, background: null };
+  calibrationMessage.textContent = 'Sal del encuadre · 4 s';
+  calibrateButton.disabled = true;
+}
+
+function recordCalibration(time, frame) {
+  const remaining = Math.ceil((calibration.readyAt - time) / 1000);
+  if (remaining > 0) {
+    const message = 'Sal del encuadre · ' + remaining + ' s';
+    if (calibrationMessage.textContent !== message) calibrationMessage.textContent = message;
+    return;
+  }
+  if (time < calibration.nextSample) return;
+  calibrationMessage.textContent = 'Capturando el fondo…';
+  calibration.background ??= new BackgroundCapture(frame.width, frame.height);
+  calibration.nextSample = time + 85;
+  if (!calibration.background.add(frame.data)) {
+    showCalibration('Hubo movimiento durante la captura. Deja el encuadre vacío y vuelve a intentar.');
+    return;
+  }
+  if (calibration.background.frames < 5) return;
+
+  tracking.setBackground(calibration.background.finish());
+  calibration = null;
+  calibrationPanel.hidden = true;
+  hint.hidden = false;
+  recalibrateButton.hidden = false;
+  setHint('Fondo listo · Entra al encuadre de frente');
+}
+
 function paintLive() {
-  const count = drawLive(liveContext, anchors, selectedTextures());
-  const label = count === 3 ? 'Conjunto ajustado' : count > 0
-    ? count + ' de 3 prendas ajustadas · Muestra los otros marcadores'
-    : 'Buscando marcadores · Ubícate de frente';
-  if (hint.textContent !== label) hint.textContent = label;
+  if (!detection) return;
+  if (detection.status !== 'person') {
+    liveContext.clearRect(0, 0, overlay.width, overlay.height);
+    setHint(detection.status === 'scene-changed'
+      ? 'El fondo cambió · Vuelve a calibrarlo'
+      : 'Buscando tu silueta · Ubícate de frente, de pies a cabeza');
+    return;
+  }
+
+  const count = drawLive(liveContext, detection.anchors, selectedTextures(), detection.shirtOutline);
+  liveContext.globalCompositeOperation = 'destination-in';
+  liveContext.drawImage(maskCanvas, 0, 0);
+  liveContext.globalCompositeOperation = 'source-over';
+  setHint(count === 3 ? 'Conjunto ajustado' : 'Silueta detectada · Separa un poco los pies');
 }
 
 function tick(time) {
   if (!stream) return;
   animationId = requestAnimationFrame(tick);
-  if (video.readyState < 2 || time - lastFrame < 32 || video.currentTime === lastVideoTime) return;
+  if (video.readyState < 2 || time - lastFrame < 40 || video.currentTime === lastVideoTime) return;
   lastFrame = time;
   lastVideoTime = video.currentTime;
 
-  const scale = Math.min(960 / video.videoWidth, 660 / video.videoHeight, 1);
+  const scale = Math.min(560 / video.videoWidth, 456 / video.videoHeight, 1);
   const width = Math.round(video.videoWidth * scale);
   const height = Math.round(video.videoHeight * scale);
-  if (capture.width !== width || capture.height !== height) {
-    overlay.width = capture.width = width;
-    overlay.height = capture.height = height;
-    anchors.clear();
+  if (!tracking || tracking.width !== width || tracking.height !== height) {
+    if (tracking) showCalibration('Cambió el encuadre. Calibra el fondo de nuevo.');
+    overlay.width = capture.width = maskCanvas.width = width;
+    overlay.height = capture.height = maskCanvas.height = height;
+    mask = maskContext.createImageData(width, height);
+    tracking = new SilhouetteTracker(width, height);
   }
-
+  if (!calibration && !calibrationPanel.hidden) return;
+  if (calibration && time < calibration.readyAt) {
+    recordCalibration(time);
+    return;
+  }
   captureContext.drawImage(video, 0, 0, width, height);
-  updateAnchors(detector, captureContext.getImageData(0, 0, width, height), anchors, time);
+  const frame = captureContext.getImageData(0, 0, width, height);
+  if (calibration) {
+    recordCalibration(time, frame);
+    return;
+  }
+  detection = tracking.track(frame.data, mask.data);
+  if (detection.status === 'person') maskContext.putImageData(mask, 0, 0);
   paintLive();
 }
+
+calibrateButton.addEventListener('click', beginCalibration);
+recalibrateButton.addEventListener('click', () => {
+  showCalibration();
+  calibrateButton.focus();
+});
 
 function showError(message) {
   cameraError.textContent = message;
@@ -194,7 +278,10 @@ function showError(message) {
 
 function setLive(live) {
   stage.dataset.mode = live ? 'live' : 'demo';
-  video.hidden = overlay.hidden = hint.hidden = !live;
+  video.hidden = overlay.hidden = !live;
+  hint.hidden = true;
+  calibrationPanel.hidden = true;
+  recalibrateButton.hidden = true;
   demo.hidden = live;
   mode.textContent = live ? 'Cámara en vivo' : 'Modo demo';
   cameraLabel.textContent = live ? 'Apagar cámara' : 'Activar cámara';
@@ -207,7 +294,12 @@ function stopCamera() {
   stream = undefined;
   previous?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
-  anchors.clear();
+  calibration = null;
+  detection = null;
+  tracking = null;
+  mask = null;
+  captureContext.clearRect(0, 0, capture.width, capture.height);
+  maskContext.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
   liveContext.clearRect(0, 0, overlay.width, overlay.height);
   hint.textContent = '';
   lastFrame = -Infinity;
@@ -223,9 +315,7 @@ function cameraFailure(error) {
   }
   if (error.name === 'NotFoundError') return 'Conecta una cámara para usar el modo en vivo.';
   if (error.name === 'NotReadableError') return 'La cámara está ocupada o no está disponible. Cierra otras apps que la usen y vuelve a intentar.';
-  return error.message === 'No se pudo cargar el seguimiento.'
-    ? 'No se pudo cargar el seguimiento. Recarga la página y vuelve a intentar.'
-    : 'No se pudo iniciar la cámara. Revisa tu dispositivo e inténtalo otra vez.';
+  return 'No se pudo iniciar la cámara. Revisa tu dispositivo e inténtalo otra vez.';
 }
 
 async function startCamera() {
@@ -240,17 +330,15 @@ async function startCamera() {
   cameraLabel.textContent = 'Iniciando cámara…';
 
   try {
-    // Start in the click gesture on mobile. Loading the detector never sends video out.
-    const requesting = navigator.mediaDevices.getUserMedia({
+    const requested = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: 'user' } },
-    }).then((requested) => {
-      if (session === generation) stream = requested;
-      else requested.getTracks().forEach((track) => track.stop());
-      return requested;
     });
-    [detector] = await Promise.all([loadDetector(), requesting]);
-    if (session !== generation) return;
+    if (session !== generation) {
+      requested.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    stream = requested;
     stream.getVideoTracks()[0]?.addEventListener('ended', () => {
       if (session !== generation) return;
       stopCamera();
@@ -261,7 +349,7 @@ async function startCamera() {
     await video.play();
     if (session !== generation) return;
     setLive(true);
-    hint.textContent = 'Buscando marcadores · Ubícate de frente';
+    showCalibration();
     animationId = requestAnimationFrame(tick);
   } catch (error) {
     if (session !== generation) return;

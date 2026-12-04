@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcfbf8">
+  <meta name="description" content="Combina prendas y pruébatelas con la cámara de tu dispositivo.">
+  <title>ARClothes — Probador virtual</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-brand" viewBox="0 0 32 32"><path d="M16 2v28M2 16h28M6.1 6.1l19.8 19.8M25.9 6.1 6.1 25.9" stroke-width="2.4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.6.1c0 1.9-2.8 2.2-2.8 4M12 16.6h.01"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M9 4 4.5 6 2 11l4 2 2-2v9h8v-9l2 2 4-2-2.5-5L15 4a3 3 0 0 1-6 0Z"/></symbol>
+    <symbol id="i-pants" viewBox="0 0 24 24"><path d="M7 3h10l2 17h-5l-2-10-2 10H5L7 3Zm0 4h10"/></symbol>
+    <symbol id="i-shoe" viewBox="0 0 24 24"><path d="M3 9v8a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-1a3 3 0 0 0-2-2.8l-5.6-2.1L11 6l-3 2-2.5 3L3 9Zm0 7h19M11.3 10.7l2-1.5m-.3 3.8 2-1.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="1.5"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path d="M9 12h6m-3-3v6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M6 17H3V8h18v9h-3M7 14h10v7H7zM6 11h.01"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="ARClothes, inicio"><svg class="brand-icon" aria-hidden="true"><use href="#i-brand"/></svg><span>AR<span class="wordmark-accent">Clothes</span></span></a>
+      <button class="button button-text" id="help" type="button"><svg aria-hidden="true"><use href="#i-help"/></svg> Cómo funciona</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="page-heading">
+      <div>
+        <h1>Probador virtual<span>.</span></h1>
+        <p>Combina prendas y pruébatelas en tiempo real.</p>
+      </div>
+      <button class="button button-primary" id="camera-toggle" type="button"><svg aria-hidden="true"><use href="#i-camera"/></svg><span>Activar cámara</span></button>
+    </div>
+
+    <div class="fitting-room">
+      <section class="mirror-column" aria-label="Espejo">
+        <div class="stage" id="stage" data-mode="demo">
+          <canvas id="demo" width="239" height="662" role="img" aria-label="Modelo de cuerpo completo con el conjunto seleccionado"></canvas>
+          <video id="camera" autoplay muted playsinline hidden aria-hidden="true"></video>
+          <canvas id="overlay" hidden aria-hidden="true"></canvas>
+          <div class="stage-label" id="mode"><i></i><span>Modo demo</span></div>
+          <div class="frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <p class="stage-hint" id="stage-hint" role="status" hidden></p>
+          <button class="button fullscreen" id="fullscreen" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="stage-footer">
+          <p><svg aria-hidden="true"><use href="#i-lock"/></svg> El video se procesa en tu dispositivo</p>
+          <button class="button button-text" id="setup" type="button"><svg aria-hidden="true"><use href="#i-fit"/></svg> Guía de cámara</button>
+        </div>
+        <p class="camera-error" id="camera-error" role="alert" hidden></p>
+      </section>
+
+      <section class="wardrobe" aria-labelledby="wardrobe-title">
+        <div class="wardrobe-heading">
+          <h2 id="wardrobe-title">Vestuario</h2>
+          <button class="button button-text reset" id="reset" type="button" title="Restablecer conjunto"><svg aria-hidden="true"><use href="#i-reset"/></svg><span>Restablecer</span></button>
+        </div>
+        <div class="categories" role="tablist" aria-label="Categoría de prendas">
+          <button class="button category" id="tab-tops" data-category="tops" role="tab" aria-controls="garments" aria-selected="true" type="button"><svg aria-hidden="true"><use href="#i-shirt"/></svg> Camisetas</button>
+          <button class="button category" id="tab-pants" data-category="pants" role="tab" aria-controls="garments" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-pants"/></svg> Pantalones</button>
+          <button class="button category" id="tab-shoes" data-category="shoes" role="tab" aria-controls="garments" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-shoe"/></svg> Zapatos</button>
+        </div>
+
+        <div class="garments" id="garments" role="tabpanel" aria-labelledby="tab-tops"></div>
+
+        <div class="outfit">
+          <h3>Tu conjunto</h3>
+          <button class="button outfit-item" data-category="tops" type="button"><svg aria-hidden="true"><use href="#i-shirt"/></svg><span>Camiseta</span><strong id="look-tops">Vino</strong></button>
+          <button class="button outfit-item" data-category="pants" type="button"><svg aria-hidden="true"><use href="#i-pants"/></svg><span>Pantalón</span><strong id="look-pants">Carbón</strong></button>
+          <button class="button outfit-item" data-category="shoes" type="button"><svg aria-hidden="true"><use href="#i-shoe"/></svg><span>Zapatos</span><strong id="look-shoes">Tiza</strong></button>
+        </div>
+        <p class="sr-only" id="selection-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="guide" id="guide" aria-labelledby="guide-title">
+    <div class="guide-header">
+      <h2 id="guide-title">Guía de cámara</h2>
+      <form method="dialog"><button class="button close" aria-label="Cerrar guía" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    </div>
+    <p>En el modo demo puedes explorar todo el vestuario sin activar la cámara. Para probártelo en vivo, prepara los marcadores.</p>
+    <ol>
+      <li><strong>Imprime y recorta los marcadores.</strong> Conserva el margen blanco y pega cada ficha donde indica la hoja, con el texto hacia arriba. Usa una camiseta y un pantalón ajustados.</li>
+      <li><strong>Activa la cámara.</strong> Déjala fija. Llena el encuadre de pies a cabeza y busca buena luz. Párate de frente con los brazos un poco separados del torso.</li>
+      <li><strong>Elige una prenda.</strong> Cada pieza se ajusta cuando la cámara ve sus marcadores. Mantén visibles las fichas durante movimientos suaves.</li>
+    </ol>
+    <a class="button button-primary" href="marcadores.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-print"/></svg> Abrir hoja de marcadores</a>
+  </dialog>
+</body>
+</html>

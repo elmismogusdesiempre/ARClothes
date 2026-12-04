@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marcadores de cámara — ARClothes</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="marcadores.css">
+  <script defer src="assets/vendor/cv.js"></script>
+  <script defer src="assets/vendor/aruco.js"></script>
+  <script defer src="assets/vendor/dictionaries/apriltag_16h5.js"></script>
+  <script defer src="marcadores.js"></script>
+</head>
+<body>
+  <main class="sheet">
+    <header>
+      <div>
+        <a class="return" href="./">Volver al probador</a>
+        <h1>Marcadores de cámara</h1>
+      </div>
+      <button class="button button-primary" id="print" type="button">Imprimir hoja</button>
+    </header>
+    <p>Imprime al 100 %. Recorta conservando el margen blanco. Pega cada ficha en la parte delantera de la ropa, con el número hacia arriba. Los lados corresponden a tu cuerpo.</p>
+    <div class="markers" id="markers"></div>
+  </main>
+</body>
+</html>
